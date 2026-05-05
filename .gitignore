@@ -35,3 +35,11 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 
 .firecrawl
 .remember
+
+# TanStack Start generated route tree
+src/routeTree.gen.ts
+
+# Vite output
+.output
+.vinxi
+.nitro

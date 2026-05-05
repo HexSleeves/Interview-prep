@@ -23,7 +23,9 @@
     "test:frequency": "bun . check --domain frequency",
     "test:prefix": "bun . check --domain prefix-sum",
     "test:window": "bun . check --domain sliding-window",
-    "dev": "bun --hot src/server/index.ts"
+    "dev": "vite dev",
+    "build": "vite build",
+    "start": "vite start"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.93.0",
