@@ -1,7 +1,10 @@
-import React, { useState, useEffect, useCallback } from "react";
-import { createRoot } from "react-dom/client";
+import { useState, useCallback } from "react";
+import { ClientOnly, createFileRoute } from "@tanstack/react-router";
 import Editor from "@monaco-editor/react";
-import "./style.css";
+import { getProblems, type ProblemSummary } from "../server/functions/getProblems.ts";
+import { getProblem } from "../server/functions/getProblem.ts";
+import { runCode } from "../server/functions/runCode.ts";
+import { getHint } from "../server/functions/getHint.ts";
 
 // ---- Types ----
 
@@ -10,13 +13,6 @@ type Difficulty = "easy" | "medium" | "hard";
 interface VisibleTestCase {
   input: unknown;
   expected: unknown;
-}
-
-interface ProblemSummary {
-  id: string;
-  title: string;
-  difficulty: Difficulty;
-  tags: string[];
 }
 
 interface ProblemDetail extends ProblemSummary {
@@ -43,48 +39,6 @@ interface RunResult {
   failures: TestFailure[];
 }
 
-// ---- API helpers ----
-
-async function fetchProblems(): Promise<ProblemSummary[]> {
-  const res = await fetch("/api/problems");
-  if (!res.ok) throw new Error("Failed to fetch problems");
-  return res.json() as Promise<ProblemSummary[]>;
-}
-
-async function fetchProblem(id: string): Promise<ProblemDetail> {
-  const res = await fetch(`/api/problems/${id}`);
-  if (!res.ok) throw new Error(`Failed to fetch problem ${id}`);
-  return res.json() as Promise<ProblemDetail>;
-}
-
-async function runCode(
-  problemId: string,
-  userCode: string,
-): Promise<{ ok: true; result: RunResult } | { ok: false; error: string }> {
-  const res = await fetch("/api/run", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ problemId, userCode }),
-  });
-  return res.json() as Promise<{ ok: true; result: RunResult } | { ok: false; error: string }>;
-}
-
-async function fetchHint(payload: {
-  problem: Pick<ProblemDetail, "id" | "title" | "description" | "difficulty" | "tags">;
-  userCode: string;
-  testResult: { passed: number; total: number };
-  failingCase: { input: unknown; expected: unknown; received: unknown } | null;
-  previousHints: string[];
-}): Promise<string> {
-  const res = await fetch("/api/hint", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(payload),
-  });
-  const data = (await res.json()) as { hint: string };
-  return data.hint;
-}
-
 // ---- Constants ----
 
 const DIFFICULTY_BADGE: Record<Difficulty, string> = {
@@ -95,6 +49,13 @@ const DIFFICULTY_BADGE: Record<Difficulty, string> = {
 
 const DOMAINS = ["all", "binary-search-tree", "frequency", "prefix-sum", "sliding-window"] as const;
 type DomainFilter = (typeof DOMAINS)[number];
+
+// ---- Route ----
+
+export const Route = createFileRoute("/")({
+  loader: () => getProblems(),
+  component: HomePage,
+});
 
 // ---- Components ----
 
@@ -137,9 +98,12 @@ function LeftPane({
       {filtered.map((p) => (
         <button
           key={p.id}
+          type="button"
           onClick={() => onSelect(p.id)}
           className={`mb-0.5 block w-full cursor-pointer rounded px-2.5 py-1.5 text-left text-sm transition-colors ${
-            selectedId === p.id ? "bg-blue-900/70 text-zinc-100" : "text-zinc-300 hover:bg-zinc-700/60"
+            selectedId === p.id
+              ? "bg-blue-900/70 text-zinc-100"
+              : "text-zinc-300 hover:bg-zinc-700/60"
           }`}
         >
           <div className="mb-0.5">{p.title}</div>
@@ -155,7 +119,7 @@ function ProblemPanel({ problem }: { problem: ProblemDetail }) {
     <div>
       <h2 className="mb-1.5 text-base font-semibold text-zinc-100">{problem.title}</h2>
       <DifficultyBadge difficulty={problem.difficulty} />
-      <pre className="mt-2.5 whitespace-pre-wrap text-[13px] leading-relaxed text-zinc-400 font-sans">
+      <pre className="mt-2.5 whitespace-pre-wrap font-sans text-[13px] leading-relaxed text-zinc-400">
         {problem.description}
       </pre>
       {problem.visibleTestCases.length > 0 && (
@@ -209,7 +173,9 @@ function ResultPanel({
   return (
     <div className="flex flex-col gap-2.5">
       <div className={`text-[15px] font-bold ${allPassed ? "text-emerald-400" : "text-red-400"}`}>
-        {allPassed ? `All ${runResult.total} tests passed` : `${runResult.passed}/${runResult.total} passed`}
+        {allPassed
+          ? `All ${runResult.total} tests passed`
+          : `${runResult.passed}/${runResult.total} passed`}
       </div>
 
       {!allPassed && runResult.failures.length > 0 && (
@@ -240,6 +206,7 @@ function ResultPanel({
       )}
 
       <button
+        type="button"
         onClick={onAskCoach}
         disabled={hintLoading}
         className="rounded bg-zinc-700 px-3.5 py-1 text-sm font-semibold text-zinc-300 transition-colors hover:bg-zinc-600 disabled:cursor-not-allowed disabled:opacity-60"
@@ -256,10 +223,18 @@ function ResultPanel({
   );
 }
 
-// ---- Main App ----
+function EditorSkeleton() {
+  return (
+    <div className="flex h-full items-center justify-center bg-zinc-900 text-sm text-zinc-600">
+      Loading editor…
+    </div>
+  );
+}
 
-function App() {
-  const [problems, setProblems] = useState<ProblemSummary[]>([]);
+// ---- Page ----
+
+function HomePage() {
+  const problems = Route.useLoaderData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [problem, setProblem] = useState<ProblemDetail | null>(null);
   const [code, setCode] = useState<string>("");
@@ -270,10 +245,6 @@ function App() {
   const [previousHints, setPreviousHints] = useState<string[]>([]);
   const [running, setRunning] = useState(false);
 
-  useEffect(() => {
-    fetchProblems().then(setProblems).catch(console.error);
-  }, []);
-
   const handleSelectProblem = useCallback(async (id: string) => {
     setSelectedId(id);
     setRunResult(null);
@@ -281,8 +252,8 @@ function App() {
     setHint(null);
     setPreviousHints([]);
     try {
-      const detail = await fetchProblem(id);
-      setProblem(detail);
+      const detail = await getProblem({ data: id });
+      setProblem(detail as ProblemDetail);
       setCode(detail.starterCode);
     } catch (err) {
       console.error(err);
@@ -295,9 +266,9 @@ function App() {
     setRunResult(null);
     setCompileError(null);
     try {
-      const res = await runCode(problem.id, code);
+      const res = await runCode({ data: { problemId: problem.id, userCode: code } });
       if (res.ok) {
-        setRunResult(res.result);
+        setRunResult(res.result as RunResult);
       } else {
         setCompileError(res.error);
       }
@@ -319,18 +290,20 @@ function App() {
         }
       : null;
     try {
-      const h = await fetchHint({
-        problem: {
-          id: problem.id,
-          title: problem.title,
-          description: problem.description,
-          difficulty: problem.difficulty,
-          tags: problem.tags,
+      const h = await getHint({
+        data: {
+          problem: {
+            id: problem.id,
+            title: problem.title,
+            description: problem.description,
+            difficulty: problem.difficulty,
+            tags: problem.tags,
+          },
+          userCode: code,
+          testResult: { passed: runResult?.passed ?? 0, total: runResult?.total ?? 0 },
+          failingCase,
+          previousHints,
         },
-        userCode: code,
-        testResult: { passed: runResult?.passed ?? 0, total: runResult?.total ?? 0 },
-        failingCase,
-        previousHints,
       });
       setHint(h);
       setPreviousHints((prev) => [...prev, h]);
@@ -343,21 +316,19 @@ function App() {
 
   return (
     <div className="grid h-screen grid-cols-[260px_1fr_360px] grid-rows-[48px_1fr]">
-      {/* Header */}
       <header className="col-span-3 flex items-center gap-3 border-b border-zinc-700 bg-zinc-800 px-4">
         <span className="text-[15px] font-bold text-amber-300">Algorithm Gym</span>
         {problem && <span className="text-[13px] text-zinc-500">{problem.id}</span>}
       </header>
 
-      {/* Left pane */}
       <LeftPane problems={problems} selectedId={selectedId} onSelect={handleSelectProblem} />
 
-      {/* Center pane */}
       <div className="flex flex-col bg-zinc-900">
         {problem ? (
           <>
             <div className="flex gap-2 border-b border-zinc-700 bg-zinc-800 px-3 py-2">
               <button
+                type="button"
                 onClick={handleRun}
                 disabled={running}
                 className="rounded bg-blue-700 px-3.5 py-1 text-sm font-semibold text-white transition-colors hover:bg-blue-600 disabled:cursor-not-allowed disabled:opacity-60"
@@ -366,27 +337,30 @@ function App() {
               </button>
             </div>
             <div className="flex-1">
-              <Editor
-                height="100%"
-                language="typescript"
-                theme="vs-dark"
-                value={code}
-                onChange={(v) => setCode(v ?? "")}
-                options={{
-                  fontSize: 14,
-                  minimap: { enabled: false },
-                  scrollBeyondLastLine: false,
-                  wordWrap: "on",
-                }}
-              />
+              <ClientOnly fallback={<EditorSkeleton />}>
+                <Editor
+                  height="100%"
+                  language="typescript"
+                  theme="vs-dark"
+                  value={code}
+                  onChange={(v) => setCode(v ?? "")}
+                  options={{
+                    fontSize: 14,
+                    minimap: { enabled: false },
+                    scrollBeyondLastLine: false,
+                    wordWrap: "on",
+                  }}
+                />
+              </ClientOnly>
             </div>
           </>
         ) : (
-          <div className="flex flex-1 items-center justify-center text-sm text-zinc-600">Select a problem to start</div>
+          <div className="flex flex-1 items-center justify-center text-sm text-zinc-600">
+            Select a problem to start
+          </div>
         )}
       </div>
 
-      {/* Right pane */}
       <aside className="flex flex-col gap-3 overflow-y-auto border-l border-zinc-700 bg-zinc-800 p-3">
         {problem ? (
           <>
@@ -407,6 +381,3 @@ function App() {
     </div>
   );
 }
-
-const root = createRoot(document.getElementById("root")!);
-root.render(<App />);
