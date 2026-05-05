@@ -29,7 +29,10 @@ function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <HeadContent />
       </head>
-      <body className="h-screen overflow-hidden bg-zinc-900 text-zinc-300 font-sans antialiased">
+      <body
+        suppressHydrationWarning
+        className="h-screen overflow-hidden bg-zinc-900 text-zinc-300 font-sans antialiased"
+      >
         {children}
         <Scripts />
       </body>
