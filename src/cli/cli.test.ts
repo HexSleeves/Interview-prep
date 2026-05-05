@@ -21,11 +21,11 @@ describe("cli", () => {
 
     expect(result.exitCode).toBe(0);
     expect(result.stdout).toContain("Mode: reference");
-    expect(result.stdout).toContain("Problems: 8/8 passed");
+    expect(result.stdout).toContain("Problems: 20/20 passed");
   });
 
   test("run executes editable learner solution and exits nonzero for TODO problems", async () => {
-    const result = await cli("run", "freq-001");
+    const result = await cli("run", "hash-001");
 
     expect(result.exitCode).toBe(1);
     expect(result.stdout).toContain("FAILED");

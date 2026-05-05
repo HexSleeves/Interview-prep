@@ -47,7 +47,18 @@ const DIFFICULTY_BADGE: Record<Difficulty, string> = {
   hard: "bg-red-400/10 text-red-400",
 };
 
-const DOMAINS = ["all", "binary-search-tree", "frequency", "prefix-sum", "sliding-window"] as const;
+const DOMAINS = [
+  "all",
+  "hash-map",
+  "two-pointers",
+  "sliding-window",
+  "stack",
+  "binary-search",
+  "intervals",
+  "binary-search-tree",
+  "frequency",
+  "prefix-sum",
+] as const;
 type DomainFilter = (typeof DOMAINS)[number];
 
 // ---- Route ----

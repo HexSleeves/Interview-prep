@@ -1,4 +1,14 @@
-const DOMAINS = ["binary-search-tree", "frequency", "prefix-sum", "sliding-window"] as const;
+const DOMAINS = [
+  "binary-search",
+  "binary-search-tree",
+  "frequency",
+  "hash-map",
+  "intervals",
+  "prefix-sum",
+  "sliding-window",
+  "stack",
+  "two-pointers",
+] as const;
 
 type Domain = (typeof DOMAINS)[number];
 
