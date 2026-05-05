@@ -16,8 +16,11 @@ export async function buildSolutionPathMap(): Promise<Map<string, string>> {
   const glob = new Bun.Glob("src/problems/**/*.ts");
   for await (const file of glob.scan(".")) {
     if (file.includes("index") || file.includes("_template")) continue;
+    // Static `../problems/` prefix + static `.ts` suffix lets Vite's
+    // dynamic-import-vars plugin analyze and pre-bundle each candidate.
+    const subPath = file.replace(/^src\/problems\//, "").replace(/\.ts$/, "");
     try {
-      const mod = await import(`../../${file}`);
+      const mod = await import(`../problems/${subPath}.ts`);
       if (mod.problem?.id) {
         map.set(mod.problem.id, file.replace("src/problems", "src/solutions"));
       }
