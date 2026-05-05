@@ -28,17 +28,21 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^0.93.0",
     "@monaco-editor/react": "^4.7.0",
+    "@tanstack/react-router": "^1.169.1",
+    "@tanstack/react-start": "^1.167.63",
     "react": "^19.2.5",
     "react-dom": "^19.2.5"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.2.4",
     "@types/bun": "latest",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
-    "bun-plugin-tailwind": "^0.1.2",
+    "@vitejs/plugin-react": "^6.0.1",
     "oxfmt": "^0.47.0",
     "oxlint": "^1.62.0",
-    "tailwindcss": "^4.2.4"
+    "tailwindcss": "^4.2.4",
+    "vite": "^8.0.10"
   },
   "peerDependencies": {
     "typescript": "^5"
